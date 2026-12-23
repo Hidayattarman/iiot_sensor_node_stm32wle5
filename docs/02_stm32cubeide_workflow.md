@@ -1,26 +1,40 @@
 ﻿# 02 - Alur Kerja STM32CubeIDE (`node1`)
 
-Panduan ini merangkum cara mengimpor proyek `firmware/stm32wle5/`, daftar konfigurasi manual di luar `node1.ioc`, alur data sensor UART ke LoRaWAN, serta proses *build*, *debug*, dan *flash*.
+Panduan ini merangkum cara mengimpor proyek `firmware/stm32wle5/`, lokasi file konfigurasi utama, daftar konfigurasi manual di luar `node1.ioc`, alur data sensor UART ke LoRaWAN, serta proses *build*, *debug*, dan *flash*.
+
+*(Untuk langkah pembuatan dan pengaturan `node1.ioc`, lihat [01_stm32cubemx_setup.md](01_stm32cubemx_setup.md).)*
 
 ## 1. Import Proyek ke STM32CubeIDE
 
-1. Buka **STM32CubeIDE** lalu pilih **File → Open Projects from File System...** (atau **Import → General → Existing Projects into Workspace**).
+1. Buka **STM32CubeIDE** lalu pilih **File -> Open Projects from File System...** (atau **Import -> General -> Existing Projects into Workspace**).
 2. Pada bagian *Select root directory*, arahkan ke folder:
    `firmware/stm32wle5/`
 3. Pastikan proyek **`node1`** tercentang. Biarkan opsi *Copy projects into workspace* **tidak dicentang** agar file tetap mengacu ke repository Git.
 4. Klik **Finish**.
 
+### 1.1 Lokasi Cepat File Konfigurasi Utama
+
+| Kebutuhan | Path File (di dalam `firmware/stm32wle5/`) |
+| :--- | :--- |
+| Kredensial OTAA (`DevEUI`, `JoinEUI`, `AppKey`) | `LoRaWAN/App/se-identity.h` |
+| Interval uplink (`APP_TX_DUTYCYCLE`) & `FPort` | `LoRaWAN/App/lora_app.h` |
+| Logika uplink & format payload 9 byte | `LoRaWAN/App/lora_app.c` |
+| Inisialisasi HSE, parser UART2, FIFO, & build/flash | `Core/Src/main.c` |
+| Konfigurasi RF switch E77 (`PA6`/`PA7`), `TCXO`, `DCDC` | `LoRaWAN/Target/radio_board_if.h` & `.c` |
+
 ## 2. Pengisian Kredensial (`se-identity.h`)
 
 File `LoRaWAN/App/se-identity.h` di repository berisi **nilai *placeholder*** agar proyek dapat langsung di-*compile* tanpa membocorkan kunci perangkat aktif.
 
-Sebelum *flashing* ke node sungguhan, ubah nilai berikut (format byte *big-endian* tanpa `0x`, sesuai `../firmware/stm32wle5/CHIRPSTACK.md`):
+Sebelum *flashing* ke node sungguhan, ubah nilai berikut (format byte *big-endian* tanpa `0x`, sesuai [firmware/stm32wle5/CHIRPSTACK.md](../firmware/stm32wle5/CHIRPSTACK.md)):
 
-- `LORAWAN_DEVICE_EUI` (8 byte — fallback ke UID MCU hanya terjadi jika semua nol)
+- `LORAWAN_DEVICE_EUI` (8 byte -- fallback ke UID MCU hanya terjadi jika semua nol)
 - `LORAWAN_JOIN_EUI` (8 byte)
-- `LORAWAN_APP_KEY` (16 byte — *root key* OTAA untuk LoRaWAN 1.0.4)
+- `LORAWAN_APP_KEY` (16 byte -- *root key* OTAA untuk LoRaWAN 1.0.4)
 
 > **Peringatan Git:** Karena `se-identity.h` ikut dilacak Git di repository ini, jangan menjalankan `git add` / `git commit` saat file tersebut sedang berisi kunci aktif. Gunakan salinan proyek kerja lokal terpisah untuk *flashing* perangkat lapangan.
+
+![Lokasi file se-identity.h untuk kredensial OTAA](images/se_identify_config.png)
 
 ## 3. Ringkasan Konfigurasi Header Penting
 
@@ -34,9 +48,13 @@ Nilai aktif yang terkonfirmasi pada file header proyek:
 | `Core/Inc/sys_conf.h` | `LOW_POWER_DISABLE` | `1` | Mode *low power* dimatikan (memudahkan debug & RX UART) |
 | `LoRaWAN/App/lora_app.h` | `APP_TX_DUTYCYCLE` | `30` | Interval pengiriman uplink (30 detik) |
 | `LoRaWAN/App/lora_app.h` | `LORAWAN_USER_APP_PORT` | `2` | `FPort` uplink data sensor |
-| `LoRaWAN/Target/radio_board_if.h` | `RBI_CONF_RFO` | `RBI_CONF_RFO_HP` | Jalur TX *High Power* (hingga 22 dBm) |
+| `LoRaWAN/Target/radio_board_if.h` | `RBI_CONF_RFO` | `RBI_CONF_RFO_HP` | Jalur TX *High Power* (hingga 22 dBm; cek bila di CubeMX disetel `CONF_RFO_LP_HP`) |
 | `LoRaWAN/Target/radio_board_if.h` | `IS_TCXO_SUPPORTED` | `0U` | Tidak memakai TCXO (mode kristal pasif) |
 | `LoRaWAN/Target/radio_board_if.h` | `IS_DCDC_SUPPORTED` | `1U` | Regulator DCDC internal diaktifkan |
+
+**Lokasi pengaturan `APP_TX_DUTYCYCLE` dan `LORAWAN_USER_APP_PORT` (`LoRaWAN/App/lora_app.h`)**
+
+![Lokasi konfigurasi duty cycle di lora_app.h](images/lora_app_dutycycle_config.png)
 
 ## 4. Modifikasi Manual di Luar `node1.ioc`
 
@@ -48,7 +66,7 @@ Nilai aktif yang terkonfirmasi pada file header proyek:
 - **Interrupt:** `USART2_IRQHandler(void)` dideklarasikan pada `Core/Inc/stm32wlxx_it.h`.
 - **Inisialisasi:** `Core/Src/usart_if.c` memanggil `MX_USART2_UART_Init()` dan menangani `huart->Instance == USART2` (cek `huart2.Init.BaudRate` di `Core/Src/main.c` untuk menyamakan *baud rate* dengan pengirim ESP32-C6).
 
-### 4.2 `Core/Src/main.c` — Inisialisasi HSE & Bridge UART2
+### 4.2 `Core/Src/main.c` -- Inisialisasi HSE & Bridge UART2
 
 - **HSE Mode Kristal Pasif (`HSE_Init`, dipanggil pada `USER CODE BEGIN SysInit`):**
   - Mengaktifkan clock `GPIOB` dan mengatur **`PB0`** ke `GPIO_MODE_ANALOG` (`GPIO_NOPULL`).
@@ -71,7 +89,7 @@ Nilai aktif yang terkonfirmasi pada file header proyek:
   - Frame valid disimpan ke ring buffer FIFO **8 slot** (`SENSOR_QUEUE_SIZE = 8`). Saat penuh, frame paling lama dibuang dan `uart2_queue_dropped` bertambah.
   - `SensorBridge_ConsumeLatestPayload(uint8_t out_payload[9])` mengambil 1 frame tertua secara *in-order* di dalam *critical section* (`__get_PRIMASK()` / `__disable_irq()` / `__enable_irq()`).
 
-### 4.3 `LoRaWAN/App/lora_app.c` — Format Payload & Uplink
+### 4.3 `LoRaWAN/App/lora_app.c` -- Format Payload & Uplink
 
 - **Enum Sensor (`AppSensorId_t`):**
 
@@ -102,7 +120,7 @@ Nilai aktif yang terkonfirmasi pada file header proyek:
   - Jika frame tersedia, mencetak log uplink lalu mengirim *unconfirmed uplink* (`false`) melalui `smtc_modem_request_uplink(STACK_ID, port, false, payload, (uint8_t) sizeof(payload))`, lalu menjadwalkan uplink berikutnya sesuai `APP_TX_DUTYCYCLE` (30 detik).
   - *Catatan:* komentar di dalam blok `SendTxData_1` masih menyebut `(USART1)`, tetapi implementasi aktif penerima frame berasal dari **`USART2` (`huart2`, `PA2/PA3`)**.
 
-### 4.4 `LoRaWAN/Target/radio_board_if.h` & `.c` — RF Switch Modul E77
+### 4.4 `LoRaWAN/Target/radio_board_if.h` & `.c` -- RF Switch Modul E77
 
 - **Pinout Internal E77-400/900M22S:** `PA6` = `RF_TXEN` (`GPIO_PIN_6`, `GPIOA`), `PA7` = `RF_RXEN` (`GPIO_PIN_7`, `GPIOA`). Keduanya sudah memiliki fallback `#ifndef` di `radio_board_if.h` sekaligus didefinisikan di `Core/Inc/main.h`.
 - **Mode Kontrol Switch** (default *active-high*: `E77_RF_TXEN_ACTIVE_HIGH = 1U`, `E77_RF_RXEN_ACTIVE_HIGH = 1U`):
@@ -119,12 +137,16 @@ Nilai aktif yang terkonfirmasi pada file header proyek:
 
 ## 5. Build, Debug Configuration, & Flashing
 
-1. **Build:** klik kanan proyek `node1` → **Build Project** (target `Debug`) dan pastikan tidak ada error pada tab *Console*.
+1. **Build:** klik kanan proyek `node1` -> **Build Project** (target `Debug`) dan pastikan tidak ada error pada tab *Console*.
 2. **Buat Launch Configuration baru** (file `node1 Debug.launch` sengaja diabaikan oleh `.gitignore`):
-   - Klik kanan proyek `node1` → **Debug As → STM32 C/C++ Application** (atau **Run → Debug Configurations... → STM32 C/C++ Application → New**).
+   - Klik kanan proyek `node1` -> **Debug As -> STM32 C/C++ Application** (atau **Run -> Debug Configurations... -> STM32 C/C++ Application -> New**).
    - Pastikan *C/C++ Application* mengarah ke `Debug/node1.elf` dan tab *Debugger* menggunakan interface **SWD** (ST-LINK).
 3. **Full Chip Erase saat Ganti Key/DevEUI:**
-   - Sesuai `../firmware/stm32wle5/CHIRPSTACK.md`, setiap kali mengganti `DevEUI`, `JoinEUI`, atau `AppKey` pada perangkat yang pernah join, lakukan **Full Chip Erase** terlebih dahulu via **STM32CubeProgrammer** (Connect melalui ST-LINK → menu *Erasing & Programming* → **Full chip erase**) sebelum men-*flash* firmware baru.
+   - Sesuai [firmware/stm32wle5/CHIRPSTACK.md](../firmware/stm32wle5/CHIRPSTACK.md), setiap kali mengganti `DevEUI`, `JoinEUI`, atau `AppKey` pada perangkat yang pernah join, lakukan **Full Chip Erase** terlebih dahulu via **STM32CubeProgrammer** (Connect melalui ST-LINK -> menu *Erasing & Programming* -> **Full chip erase**) sebelum men-*flash* firmware baru.
+
+**Lokasi `Core/Src/main.c` untuk build, debug, dan flashing**
+
+![Tampilan main.c dan sesi debug di STM32CubeIDE](images/main_code_debug.png)
 
 ## 6. Monitoring & Troubleshooting (Live Expressions)
 
@@ -134,7 +156,7 @@ Saat sesi debug aktif di STM32CubeIDE, pantau variabel global dari `Core/Src/mai
 | :--- | :--- |
 | `hse_ready` | Harus `1` (jika `0`, kristal HSE gagal start sehingga radio tidak bekerja) |
 | `uart2_rx_byte` | Byte terakhir yang diterima dari `USART2` (`PA2/PA3`) |
-| `uart2_rx_state` | Posisi *state machine* (`0`→`1`→`2`→`3`) |
+| `uart2_rx_state` | Posisi *state machine* (`0` -> `1` -> `2` -> `3`) |
 | `uart2_rx_idx` | Indeks payload `0..8` saat berada di state `2` |
 | `uart2_valid_frames` | Bertambah setiap frame 12 byte lolos validasi CRC-8 |
 | `uart2_crc_errors` | Bertambah jika byte CRC-8 tidak cocok (cek noise/baud rate/framing) |
