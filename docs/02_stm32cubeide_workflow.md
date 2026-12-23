@@ -24,7 +24,7 @@ Panduan ini merangkum cara mengimpor proyek `firmware/stm32wle5/`, lokasi file k
 
 ## 2. Pengisian Kredensial (`se-identity.h`)
 
-File `LoRaWAN/App/se-identity.h` di repository berisi **nilai *placeholder*** agar proyek dapat langsung di-*compile* tanpa membocorkan kunci perangkat aktif.
+File `LoRaWAN/App/se-identity.h` di repository berisi **nilai placeholder** agar proyek dapat langsung di-*compile* tanpa membocorkan kunci perangkat aktif.
 
 Sebelum *flashing* ke node sungguhan, ubah nilai berikut (format byte *big-endian* tanpa `0x`, sesuai [firmware/stm32wle5/CHIRPSTACK.md](../firmware/stm32wle5/CHIRPSTACK.md)):
 
@@ -137,12 +137,28 @@ Nilai aktif yang terkonfirmasi pada file header proyek:
 
 ## 5. Build, Debug Configuration, & Flashing
 
-1. **Build:** klik kanan proyek `node1` -> **Build Project** (target `Debug`) dan pastikan tidak ada error pada tab *Console*.
-2. **Buat Launch Configuration baru** (file `node1 Debug.launch` sengaja diabaikan oleh `.gitignore`):
-   - Klik kanan proyek `node1` -> **Debug As -> STM32 C/C++ Application** (atau **Run -> Debug Configurations... -> STM32 C/C++ Application -> New**).
-   - Pastikan *C/C++ Application* mengarah ke `Debug/node1.elf` dan tab *Debugger* menggunakan interface **SWD** (ST-LINK).
-3. **Full Chip Erase saat Ganti Key/DevEUI:**
-   - Sesuai [firmware/stm32wle5/CHIRPSTACK.md](../firmware/stm32wle5/CHIRPSTACK.md), setiap kali mengganti `DevEUI`, `JoinEUI`, atau `AppKey` pada perangkat yang pernah join, lakukan **Full Chip Erase** terlebih dahulu via **STM32CubeProgrammer** (Connect melalui ST-LINK -> menu *Erasing & Programming* -> **Full chip erase**) sebelum men-*flash* firmware baru.
+> **Catatan sebelum flashing:** Sesuai [firmware/stm32wle5/CHIRPSTACK.md](../firmware/stm32wle5/CHIRPSTACK.md), jika sebelumnya node pernah *join* lalu kamu mengganti `DevEUI`, `JoinEUI`, atau `AppKey`, lakukan **Full Chip Erase** terlebih dahulu melalui **STM32CubeProgrammer** (Connect via ST-LINK -> *Erasing & Programming* -> **Full chip erase**).
+
+![Toolbar Build, Debug, dan Resume STM32CubeIDE](images/cubeide_toolbar_build_debug.png)
+
+*Urutan tombol utama pada toolbar: **Palu (Build)** -> **Kumbang hijau (Debug / `F11`)** -> **Resume (`|>` / `F8`)**.*
+
+1. **Build Project (tombol Palu):**
+   - Pastikan **Build Configuration** berada di **`Debug`** (klik panah kecil di sebelah tombol **palu** -> *Set Active* -> **`Debug`**).
+   - Klik tombol **palu (Build)** di toolbar untuk mengompilasi proyek `node1`.
+   - Tunggu hingga tab *Console* menampilkan `Build Finished. 0 errors` dan file `Debug/node1.elf` terbentuk.
+
+2. **Atur Debug Configuration & Flash (tombol Kumbang Hijau / `F11`):**
+   - File `node1 Debug.launch` sengaja diabaikan oleh `.gitignore`, sehingga saat pertama kali membuka proyek di komputer baru kamu perlu membuatnya dulu: pilih proyek **`node1`** di *Project Explorer*, lalu klik panah kecil di sebelah tombol **kumbang hijau (Debug)** -> **Debug Configurations...** (atau menu **Run -> Debug Configurations...**).
+   - Pilih **STM32 C/C++ Application** -> klik ikon **New** (kiri atas).
+   - Pastikan kolom *C/C++ Application* mengarah ke **`Debug/node1.elf`**, lalu buka tab **Debugger** dan pastikan interface memakai **SWD** (ST-LINK).
+   - Klik **Debug** (untuk *flashing* berikutnya cukup klik langsung tombol **kumbang hijau** atau tekan **`F11`**).
+   - Tunggu proses *erase/download/verify* selesai hingga STM32CubeIDE berpindah ke tampilan *Debug* dan berhenti di baris awal `main()`.
+
+3. **Jalankan Firmware dengan Resume (`F8`):**
+   - Setelah proses *flashing* selesai dan program berhenti di `main()`, tombol **Resume (`|>`)** di toolbar (yang semula abu-abu) akan berubah aktif.
+   - Klik **Resume (`|>`)** atau tekan **`F8`** di keyboard agar program benar-benar mulai berjalan di `STM32WLE5` -- di titik ini proses *flashing* & eksekusi baru tuntas (inisialisasi `HSE_Init()`, penerimaan `USART2`, dan *join* LoRaWAN mulai berjalan).
+   - (Opsional: setelah Debug Configuration selesai dibuat, kamu juga bisa memakai tombol **Run** -- lingkaran hijau segitiga putih / `Ctrl+F11` -- bila hanya ingin *flash* dan langsung menjalankan firmware tanpa berhenti di awal `main()`.)
 
 **Lokasi `Core/Src/main.c` untuk build, debug, dan flashing**
 
