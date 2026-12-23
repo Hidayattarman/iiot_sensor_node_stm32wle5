@@ -166,17 +166,46 @@ Nilai aktif yang terkonfirmasi pada file header proyek:
 
 ## 6. Monitoring & Troubleshooting (Live Expressions)
 
-Saat sesi debug aktif di STM32CubeIDE, pantau variabel global dari `Core/Src/main.c` di panel **Live Expressions**:
+Untuk memastikan data 12 byte dari **ESP32-C6** benar-benar diterima oleh `USART2` (`PA2`/`PA3`) dan lolos validasi CRC-8 pada `STM32WLE5`, pantau variabel global dari `Core/Src/main.c` menggunakan **Live Expressions** saat sesi debug aktif.
+
+### 6.1 Cara Membuka Live Expressions
+
+1. Jalankan sesi **Debug** (tombol kumbang hijau / `F11`), lalu tekan **Resume (`|>` / `F8`)** agar firmware berjalan.
+2. Pada menu bar STM32CubeIDE, klik **Window**.
+
+   ![Membuka menu Window di STM32CubeIDE](images/live_expression_window.png)
+
+3. Pilih **Show View -> Other...**.
+
+   ![Memilih Show View lalu Other](images/live_expression_show_view.png)
+
+4. Pada *search bar*, ketik **`Live Expressions`**, pilih **`Live Expressions`** pada daftar hasil, lalu klik **Open**.
+
+   ![Mencari Live Expressions pada dialog Show View](images/live_expression_search_bar.png)
+
+5. Pada tab **Live Expressions** yang terbuka, klik *Add new expression*, lalu masukkan variabel pada tabel di bawah.
+6. *(Opsional)* Klik kanan `uart2_rx_byte` dan `latest_sensor_payload` -> **Number Format -> Hex** agar byte header `0xAA`/`0x55` dan nilai *big-endian* payload mudah dibaca. Klik ikon panah di sebelah `latest_sensor_payload` untuk melihat indeks `[0]` sampai `[8]`.
+
+   ![Tab Live Expressions dengan daftar variabel pemantau](images/live_expression_tab.png)
+
+### 6.2 Daftar Variabel Pemantau (`Core/Src/main.c`)
 
 | Variabel | Arti / Indikasi Normal |
 | :--- | :--- |
 | `hse_ready` | Harus `1` (jika `0`, kristal HSE gagal start sehingga radio tidak bekerja) |
-| `uart2_rx_byte` | Byte terakhir yang diterima dari `USART2` (`PA2/PA3`) |
+| `uart2_rx_byte` | Byte terakhir yang diterima dari `USART2` (`PA2`/`PA3`) |
 | `uart2_rx_state` | Posisi *state machine* (`0` -> `1` -> `2` -> `3`) |
 | `uart2_rx_idx` | Indeks payload `0..8` saat berada di state `2` |
 | `uart2_valid_frames` | Bertambah setiap frame 12 byte lolos validasi CRC-8 |
-| `uart2_crc_errors` | Bertambah jika byte CRC-8 tidak cocok (cek noise/baud rate/framing) |
-| `uart2_queue_count` | Jumlah frame yang menunggu dikirim di FIFO (`0..8`) |
-| `uart2_queue_dropped` | Bertambah jika frame masuk lebih cepat daripada laju uplink (FIFO penuh) |
-| `latest_sensor_payload` | Isi 9 byte payload valid terakhir |
-| `latest_sensor_ready` | `true` selama masih ada frame belum dibaca di FIFO |
+| `uart2_crc_errors` | Bertambah jika byte CRC-8 tidak cocok (tetap `0` saat komunikasi normal) |
+| `uart2_queue_count` | Jumlah frame menunggu dikirim di FIFO (`0..8`); naik saat frame masuk, turun saat dikonsumsi `lora_app.c` |
+| `uart2_queue_dropped` | Bertambah jika frame masuk lebih cepat daripada laju uplink (FIFO 8 slot penuh) |
+| `latest_sensor_payload` | Isi 9 byte payload valid terakhir (`[0]` ID `1..7`, `[1..2]` `val1`, `[3..4]` `val2`, `[5..6]` `Vbus`, `[7..8]` `Ibus`) |
+| `latest_sensor_ready` | `true` selama masih ada frame belum dibaca di FIFO; kembali `false` setelah diambil `lora_app.c` |
+
+### 6.3 Checklist Verifikasi Penerimaan Data
+
+- **Koneksi fisik OK:** `uart2_rx_byte` aktif berubah (tidak diam di `0`).
+- **Framing & CRC-8 OK:** `uart2_valid_frames` terus bertambah dan `uart2_crc_errors` tetap `0`.
+- **Alur ke LoRaWAN OK:** `uart2_queue_count` dan `latest_sensor_ready` berubah saat frame masuk lalu turun kembali setelah dibaca `SensorBridge_ConsumeLatestPayload()`.
+- **Troubleshooting cepat:** jika `uart2_rx_byte` diam di `0`, periksa kabel silang `TX` ESP32-C6 -> `PA3` dan *common* `GND`; jika `uart2_crc_errors` naik, samakan *baud rate* serta format frame (`0xAA 0x55` + 9 byte + CRC-8 polinomial `0x07`).
