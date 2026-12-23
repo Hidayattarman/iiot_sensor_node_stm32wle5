@@ -34,7 +34,25 @@ Seluruh 12 item yang diaktifkan di `node1.ioc` adalah *virtual peripheral* (`VP_
 | Utilities | `TINY_LPM` | **Enabled** |
 | Middleware | `LORAWAN` | **Enabled** (rincian parameter di bawah) |
 
-> **Penting:** `node1.ioc` **tidak** memetakan pin `USART1`, `USART2`, `LPUART1`, `GPIO`, maupun kristal eksternal secara eksplisit. Jika `node1` menggunakan UART (mis. komunikasi dengan ESP32-C6 / log serial) atau pin RF switch modul E77, konfigurasinya dikelola manual di kode sumber dan dirinci pada `02_stm32cubeide_workflow.md`.
+> **Penting:** `node1.ioc` **tidak** memetakan pin `USART1`, `USART2`, `LPUART1`, `GPIO`, maupun kristal eksternal secara eksplisit. Konfigurasi `USART2` (`PA2`/`PA3`), `HSE_Init()` (`PB0`), dan RF switch E77 (`PA6`/`PA7`) dikelola manual di kode sumber -- lihat `02_stm32cubeide_workflow.md`.
+
+### 2.1 Screenshot Konfigurasi Peripherals
+
+**RCC (`System Core -> RCC`)**
+
+![Konfigurasi RCC](images/rcc_setup.png)
+
+**RTC (`Timers -> RTC`)**
+
+![Konfigurasi RTC](images/rtc_setup.png)
+
+**RNG (`Security -> RNG`)**
+
+![Konfigurasi RNG](images/rng_security_setup.png)
+
+**SUBGHZ (`Connectivity -> SUBGHZ`)**
+
+![Konfigurasi SUBGHZ](images/subghz_setup.png)
 
 ## 3. Parameter Middleware `LORAWAN`
 
@@ -46,7 +64,15 @@ Parameter yang tersimpan eksplisit di `node1.ioc`:
 - **`REGION_EU868`:** `false`
 - **`REGION_US915`:** `false`
 
-Pengaturan LoRaWAN lainnya (seperti versi stack `1.0.4`, mode aktivasi OTAA, class, duty cycle, serta `radio_board_if` / TCXO / DCDC / RF switch) berada di file header/source `LoRaWAN/App/`, `LoRaWAN/Target/`, dan `Core/Inc/` — lihat `02_stm32cubeide_workflow.md` dan `../firmware/stm32wle5/CHIRPSTACK.md`.
+Pengaturan LoRaWAN lainnya (seperti versi stack `1.0.4`, mode aktivasi OTAA, class, duty cycle, serta `radio_board_if` / TCXO / DCDC / RF switch) berada di file header/source `LoRaWAN/App/`, `LoRaWAN/Target/`, dan `Core/Inc/` -- lihat `02_stm32cubeide_workflow.md` dan `../firmware/stm32wle5/CHIRPSTACK.md`.
+
+**Middleware LoRaWAN**
+
+![Konfigurasi Middleware LoRaWAN](images/lorawan_middleware_setup.png)
+
+**LoRaWAN Application**
+
+![Konfigurasi Aplikasi LoRaWAN](images/lorawan_app_setup.png)
 
 ## 4. Clock Configuration
 
@@ -60,7 +86,9 @@ Nilai frekuensi aktif di `node1.ioc`:
 - **RNG & LSCO:** **32 kHz** (`32000`)
 - **Nilai referensi osilator tersimpan:** `HSE_VALUE = 8 MHz`, `HSI_VALUE = 16 MHz`, `LSE_VALUE = 32768 Hz`
 
-*(Sumber oscillator/mux aktual pada `SystemClock_Config()` dan penggunaan TCXO/crystal akan dirinci di `02_stm32cubeide_workflow.md` berdasarkan `Core/Src/main.c`.)*
+*(Inisialisasi HSE kristal pasif pada `PB0` dilakukan manual oleh `HSE_Init()` di `Core/Src/main.c` -- lihat `02_stm32cubeide_workflow.md`.)*
+
+![Konfigurasi Clock 48 MHz](images/clock_configuration_setup.png)
 
 ## 5. Project Manager
 
@@ -91,8 +119,10 @@ Tab **Advanced Settings** (urutan inisialisasi tercatat di `node1.ioc`):
 4. `MX_SUBGHZ_Init` (`SUBGHZ` - flag pemanggilan di `main.c` disesuaikan dengan stack LoRaWAN)
 5. `MX_LoRaWAN_Init` (`LORAWAN`)
 
+![Konfigurasi Project Manager](images/project_manager_setup.png)
+
 ## 6. Generate Code & Peringatan Regenerasi
 
 1. Simpan `node1.ioc` lalu klik **Generate Code**.
 2. Karena opsi **`KeepUserCode=true`** aktif, kode kustom hanya aman jika berada di dalam blok `/* USER CODE BEGIN ... */` dan `/* USER CODE END ... */`.
-3. Karena **`DeletePrevious=true`** aktif dan `USART`/`GPIO` tidak dideklarasikan di `node1.ioc`, **commit/backup perubahan Git terlebih dahulu** sebelum menekan ulang **Generate Code**, lalu periksa `git diff` agar inisialisasi manual dan `LoRaWAN/App/se-identity.h` tidak ikut tertimpa.
+3. Karena **`DeletePrevious=true`** aktif dan `USART2`/`GPIO` tidak dideklarasikan di `node1.ioc`, **commit/backup perubahan Git terlebih dahulu** sebelum menekan ulang **Generate Code**, lalu periksa `git diff` agar inisialisasi manual (`main.h`, `stm32wlxx_it.h`, `usart_if.c`, `radio_board_if.*`) dan `LoRaWAN/App/se-identity.h` tidak ikut tertimpa.
