@@ -1,0 +1,25 @@
+# Build artifacts STM32CubeIDE / CMake
+Debug/
+Release/
+build/
+cmake-build-*/
+*.elf
+*.bin
+*.hex
+*.map
+*.o
+*.d
+*.list
+*.su
+*.cyclo
+
+# IDE & OS metadata
+.metadata/
+.settings/
+.vscode/
+*.launch
+.DS_Store
+Thumbs.db
+
+# Kredensial LoRaWAN asli (gunakan se-identity.example.h sebagai template)
+**/se-identity.h
