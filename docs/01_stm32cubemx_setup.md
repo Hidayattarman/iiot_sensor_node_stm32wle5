@@ -23,8 +23,8 @@ Seluruh 12 item yang tersimpan di `node1.ioc` berupa *virtual peripheral* (`VP_*
 ### 2.1 System Core (`SYS`, `RCC`, `NVIC`)
 
 - **`SYS`:** Timebase Source = **`SysTick`** (pengaturan *Debug* SWD tidak diaktifkan di `.ioc`).
-- **`RCC`:** Atur `LSE` sesuai rangkaian hardware (`Crystal/Ceramic Resonator 32.768 kHz` bila menggunakan kristal LSE eksternal).
-  - *Catatan sinkronisasi `.ioc`:* `node1.ioc` di repository hanya memuat 12 item `VP_*` tanpa pemetaan pin `PC14`/`PC15` (mencatat `RCC.LSE_VALUE=32768`, `RCC.HSE_VALUE=8000000`, `RCC.HSI_VALUE=16000000`). Periksa kembali `Core/Src/main.c` (`SystemClock_Config()`) dan tangkapan layar di bawah jika meregenerasi `.ioc`.
+- **`RCC`:** `LSE` aktif (`Crystal/Ceramic Resonator 32.768 kHz`), dikonfirmasi di `Core/Src/main.c` (`LSEState = RCC_LSE_ON`, `RCC_LSEDRIVE_LOW`).
+  - *Catatan `.ioc`:* `node1.ioc` tidak mencantumkan pemetaan pin `PC14`/`PC15` pada daftar `VP_*`, namun menyimpan `RCC.LSE_VALUE=32768`, `RCC.HSE_VALUE=8000000`, dan `RCC.HSI_VALUE=16000000`.
 - **`NVIC`:** Priority Group = **`NVIC_PRIORITYGROUP_4`**, `ForceEnableDMAVector=true`, `SysTick_IRQn` preemption priority `15` (subpriority `0`).
 
 ![Konfigurasi RCC](images/rcc_setup.png)
@@ -95,20 +95,16 @@ Centang **Enabled** pada `LORAWAN`, lalu sesuaikan ketiga tab berikut:
 
 ## 4. Clock Configuration
 
-Langkah pengaturan pada tab **Clock Configuration**:
+Konfigurasi aktif yang terkonfirmasi di `Core/Src/main.c` (`SystemClock_Config()`) dan `Core/Src/stm32wlxx_hal_msp.c`:
 
-- **LSE:** `Crystal/Ceramic Resonator` (`32.768 kHz`)
-- **RTC clock mux:** **`LSE`**
-- **SYSCLK:** **`MSI` = `48 MHz` (`48000 kHz`)** (`RCC_MSIRANGE_11`)
-
-Nilai frekuensi aktif yang tercatat di `node1.ioc`:
-
-- **SYSCLK, HCLK, HCLK3, AHB:** **48 MHz**
-- **APB1, APB2, APB3 (termasuk Timer):** **48 MHz**
-- **Cortex / FCLK Cortex:** **48 MHz**
-- **Peripheral (`USART1`, `USART2`, `LPUART1`, `I2C1`-`3`, `LPTIM1`-`3`, `PWR`):** **48 MHz**
-- **Nilai frekuensi yang perlu diverifikasi terhadap screenshot:** `node1.ioc` mencatat `RCC.RNGFreq_Value=32000` dan `RCC.LSCOPinFreq_Value=32000` (32 kHz), serta `RCC.LSE_VALUE=32768`.
-- **HSE untuk radio:** inisialisasi HSE kristal pasif (`PB0` mode analog, `VDDTCXO` nonaktif) dilakukan manual oleh `HSE_Init()` di `Core/Src/main.c` -- lihat `02_stm32cubeide_workflow.md`.
+- **LSE:** `Crystal/Ceramic Resonator` (`32.768 kHz`), aktif dengan `RCC_LSE_ON` dan `RCC_LSEDRIVE_LOW` (`main.c` baris 185, 188-189)
+- **MSI:** `RCC_MSI_ON`, `RCC_MSICALIBRATION_DEFAULT`, `RCC_MSIRANGE_11` = **`48 MHz`** (`main.c` baris 190-192)
+- **MSI PLL Mode:** aktif (`HAL_RCCEx_EnableMSIPLLMode()`, `main.c` baris 199) untuk mengunci stabilitas MSI `48 MHz` ke LSE `32.768 kHz`
+- **SYSCLK source:** **`MSI`** (`RCC_SYSCLKSOURCE_MSI`, `48 MHz` / `48000 kHz`, `main.c` baris 204)
+- **RTC clock mux:** **`LSE`** (`RCC_RTCCLKSOURCE_LSE`, `stm32wlxx_hal_msp.c` baris 194-195)
+- **Bus & peripheral aktif di `node1.ioc`:** `SYSCLK`, `HCLK`, `HCLK3`, `AHB`, `APB1`-`APB3` (termasuk Timer), `Cortex`/`FCLK Cortex`, serta `USART1`, `USART2`, `LPUART1`, `I2C1`-`3`, `LPTIM1`-`3`, dan `PWR` seluruhnya **`48 MHz`**
+- **Nilai frekuensi lain di `node1.ioc`:** `RCC.RNGFreq_Value=32000`, `RCC.LSCOPinFreq_Value=32000` (`32 kHz`), dan `RCC.LSE_VALUE=32768`
+- **HSE untuk radio:** mode kristal pasif diinisialisasi manual oleh `HSE_Init()` (`SysInit`, `main.c` baris 155) -- mengatur `PB0` ke mode analog, membersihkan `RCC_CR_HSEBYPPWR` (`VDDTCXO` nonaktif), dan menyimpan status kesiapan di `hse_ready`
 
 ![Konfigurasi Clock 48 MHz](images/clock_configuration_setup.png)
 
