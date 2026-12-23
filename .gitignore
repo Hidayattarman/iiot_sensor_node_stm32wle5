@@ -21,5 +21,3 @@ cmake-build-*/
 .DS_Store
 Thumbs.db
 
-# Kredensial LoRaWAN asli (gunakan se-identity.example.h sebagai template)
-**/se-identity.h
